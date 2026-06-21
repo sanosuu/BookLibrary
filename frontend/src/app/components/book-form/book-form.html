@@ -1,0 +1,68 @@
+﻿<h2>{{ bookToEdit ? "Επεξεργασία Βιβλίου" : "Νέο Βιβλίο" }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="onSubmit()">
+
+  <div>
+    <label for="title">Τίτλος *</label>
+    <input id="title" type="text" formControlName="title" />
+    @if (form.get("title")?.invalid && form.get("title")?.touched) {
+      <span class="error">Ο τίτλος είναι υποχρεωτικός (έως 100 χαρακτήρες).</span>
+    }
+  </div>
+
+  <div>
+    <label for="description">Περιγραφή</label>
+    <textarea id="description" formControlName="description"></textarea>
+  </div>
+
+  <div>
+    <label for="coverImageUrl">URL Εξωφύλλου</label>
+    <input id="coverImageUrl" type="text" formControlName="coverImageUrl" placeholder="https://..." />
+  </div>
+
+  <div>
+    <label for="status">Κατάσταση *</label>
+    <select id="status" formControlName="status">
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ s | splitCamelCase }}</option>
+      }
+    </select>
+  </div>
+
+  <div>
+    <label for="genre">Είδος *</label>
+    <select id="genre" formControlName="genre">
+      @for (g of genres; track g) {
+        <option [value]="g">{{ g | splitCamelCase }}</option>
+      }
+    </select>
+  </div>
+
+  <div>
+    <label for="dueDate">Ημ/νία Επιστροφής</label>
+    <input id="dueDate" type="date" formControlName="dueDate" max="9999-12-31" />
+    @if (form.get("status")?.value === "Available") {
+      <span class="hint">Δεν επιτρέπεται ημερομηνία επιστροφής για διαθέσιμα βιβλία.</span>
+    }
+    @if (form.get("dueDate")?.invalid && form.get("dueDate")?.touched) {
+      <span class="error">Η ημερομηνία δεν μπορεί να είναι στο παρελθόν.</span>
+    }
+    @if (form.errors?.["dueDateNotAllowed"] && form.get("dueDate")?.touched) {
+      <span class="error">Δεν μπορεί να υπάρχει ημερομηνία επιστροφής όταν η κατάσταση είναι "Available".</span>
+    }
+    @if (form.errors?.["dueDateRequired"] && form.get("dueDate")?.touched) {
+      <span class="error">Απαιτείται ημερομηνία επιστροφής για βιβλία σε κατάσταση "Checked Out".</span>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <p class="error">{{ errorMessage }}</p>
+  }
+
+  <button type="submit" [disabled]="saving">
+    {{ saving ? "Αποθήκευση..." : (bookToEdit ? "Ενημέρωση" : "Αποθήκευση") }}
+  </button>
+  @if (bookToEdit) {
+    <button type="button" (click)="onCancel()">Άκυρο</button>
+  }
+</form>

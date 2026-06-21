@@ -1,0 +1,202 @@
+﻿<h2>Λίστα Βιβλίων</h2>
+
+<div class="stats-bar">
+  <div class="stat-card" [class.active]="statusFilter === ''" (click)="onStatCardClick('')">
+    <span class="stat-number">{{ totalCount }}</span>
+    <span class="stat-label">ΣΥΝΟΛΟ</span>
+  </div>
+  <div class="stat-card stat-available" [class.active]="statusFilter === 'Available'" (click)="onStatCardClick('Available')">
+    <span class="stat-number">{{ availableCount }}</span>
+    <span class="stat-label">ΔΙΑΘΕΣΙΜΑ</span>
+  </div>
+  <div class="stat-card stat-checkedout" [class.active]="statusFilter === 'CheckedOut'" (click)="onStatCardClick('CheckedOut')">
+    <span class="stat-number">{{ checkedOutCount }}</span>
+    <span class="stat-label">ΔΑΝΕΙΣΜΕΝΑ</span>
+  </div>
+  <div class="stat-card stat-reserved" [class.active]="statusFilter === 'Reserved'" (click)="onStatCardClick('Reserved')">
+    <span class="stat-number">{{ reservedCount }}</span>
+    <span class="stat-label">ΚΡΑΤΗΜΕΝΑ</span>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="controls-left">
+    <div class="search-bar">
+      <input type="text" placeholder="Αναζήτηση με τίτλο..." (input)="onSearchChange($event)" />
+    </div>
+    <div class="filter-bar">
+      <label for="genreFilter">Είδος:</label>
+      <select id="genreFilter" (change)="onGenreFilterChange($event)">
+        <option value="">Όλα</option>
+        @for (g of genres; track g) {
+          <option [value]="g">{{ g | splitCamelCase }}</option>
+        }
+      </select>
+    </div>
+  </div>
+  <div class="toolbar-right">
+    @if (selectedBookIds.size > 0) {
+      @if (statusFilter === 'CheckedOut') {
+        <button class="btn-return" (click)="bulkReturn()">Επιστροφή ({{ selectedBookIds.size }})</button>
+      }
+      @if (statusFilter === 'Available') {
+        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" />
+        <button class="btn-checkout" (click)="bulkCheckOut()">Δανεισμός ({{ selectedBookIds.size }})</button>
+        <button class="btn-reserve" (click)="bulkReserve()">Κράτηση ({{ selectedBookIds.size }})</button>
+      }
+      @if (statusFilter === 'Reserved') {
+        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" />
+        <button class="btn-checkout" (click)="bulkCheckOut()">Παραλαβή ({{ selectedBookIds.size }})</button>
+        <button class="btn-return" (click)="bulkReturn()">Ακύρωση Κράτησης ({{ selectedBookIds.size }})</button>
+      }
+    }
+    @if (showBulkSelection && viewMode === 'grid') {
+      <button class="icon-btn-toggle" [class.active]="multiSelectMode" (click)="toggleMultiSelectMode()" title="Πολλαπλή επιλογή">
+        <span class="material-symbols-outlined">checklist</span>
+      </button>
+    }
+    <div class="view-toggle">
+      <button class="icon-btn-toggle" [class.active]="viewMode === 'table'" (click)="viewMode = 'table'" title="Πίνακας">
+        <span class="material-symbols-outlined">table_rows</span>
+      </button>
+      <button class="icon-btn-toggle" [class.active]="viewMode === 'grid'" (click)="viewMode = 'grid'" title="Πλέγμα">
+        <span class="material-symbols-outlined">grid_view</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+@if (errorMessage) {
+  <p class="error">{{ errorMessage }}</p>
+}
+
+@if (loading) {
+  <div class="spinner-container">
+    <div class="spinner"></div>
+  </div>
+} @else if (filteredBooks.length === 0) {
+  <div class="empty-state">
+    <span class="material-symbols-outlined empty-icon">search_off</span>
+    <p>Δεν βρέθηκαν βιβλία.</p>
+  </div>
+} @else if (viewMode === 'table') {
+  <table>
+    <thead>
+      <tr>
+        @if (showBulkSelection) {
+          <th><input type="checkbox" (change)="toggleSelectAll($event)" /></th>
+        }
+        <th></th>
+        <th class="sortable-th" (click)="onSortColumnClick('title')">
+          ΤΙΤΛΟΣ
+          @if (sortBy === 'title') {
+            <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+          }
+        </th>
+        <th class="sortable-th" (click)="onSortColumnClick('status')">
+          ΚΑΤΑΣΤΑΣΗ
+          @if (sortBy === 'status') {
+            <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+          }
+        </th>
+        <th class="sortable-th" (click)="onSortColumnClick('genre')">
+          ΕΙΔΟΣ
+          @if (sortBy === 'genre') {
+            <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+          }
+        </th>
+        @if (showDueDateColumn) {
+          <th class="sortable-th" (click)="onSortColumnClick('dueDate')">
+            ΗΜ/ΝΙΑ ΕΠΙΣΤΡΟΦΗΣ
+            @if (sortBy === 'dueDate') {
+              <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+            }
+          </th>
+        }
+        <th>ΕΝΕΡΓΕΙΕΣ</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (book of filteredBooks; track book.id) {
+        <tr>
+          @if (showBulkSelection) {
+            <td><input type="checkbox" [checked]="isSelected(book.id)" (change)="toggleSelection(book.id)" /></td>
+          }
+          <td>
+            @if (book.coverImageUrl) {
+              <img [src]="book.coverImageUrl" class="cover-thumb" alt="Εξώφυλλο" (error)="onImageError($event)" (click)="openImagePreview(book.coverImageUrl)" />
+            } @else {
+              <div class="cover-placeholder">📖</div>
+            }
+          </td>
+          <td class="clickable-title" (click)="openDetails(book)">{{ book.title }}</td>
+          <td><span class="badge" [ngClass]="'status-' + book.status">{{ book.status | splitCamelCase }}</span></td>
+          <td><span class="badge" [ngClass]="'genre-' + book.genre">{{ book.genre | splitCamelCase }}</span></td>
+          @if (showDueDateColumn) {
+            <td>{{ book.dueDate ? (book.dueDate | date:'dd/MM/yyyy') : '-' }}</td>
+          }
+          <td>
+            <button class="icon-btn edit" (click)="onEdit(book)" title="Επεξεργασία">
+              <span class="material-symbols-outlined">edit</span>
+            </button>
+            <button class="icon-btn delete" (click)="onDelete(book.id)" title="Διαγραφή">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <div class="book-grid">
+    @for (book of filteredBooks; track book.id) {
+      <div class="book-card" [class.selected]="isSelected(book.id)" (click)="onCardClick(book)">
+        @if (book.coverImageUrl) {
+          <img [src]="book.coverImageUrl" class="book-card-cover" alt="Εξώφυλλο" (error)="onImageError($event)" (click)="$event.stopPropagation(); openImagePreview(book.coverImageUrl)" />
+        } @else {
+          <div class="book-card-cover-placeholder">📖</div>
+        }
+        <div class="book-card-info">
+          <h3>{{ book.title }}</h3>
+          <span class="badge" [ngClass]="'status-' + book.status">{{ book.status | splitCamelCase }}</span>
+          <span class="badge" [ngClass]="'genre-' + book.genre">{{ book.genre | splitCamelCase }}</span>
+          @if (book.dueDate) {
+            <p class="book-card-duedate">{{ book.dueDate | date:'dd/MM/yyyy' }}</p>
+          }
+          <div class="book-card-actions">
+            <button class="icon-btn edit" (click)="$event.stopPropagation(); onEdit(book)" title="Επεξεργασία">
+              <span class="material-symbols-outlined">edit</span>
+            </button>
+            <button class="icon-btn delete" (click)="$event.stopPropagation(); onDelete(book.id)" title="Διαγραφή">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (enlargedImageUrl) {
+  <div class="image-modal-backdrop" (click)="closeImagePreview()">
+    <div class="image-modal-content" (click)="$event.stopPropagation()">
+      <button class="image-modal-close" (click)="closeImagePreview()">✕</button>
+      <img [src]="enlargedImageUrl" alt="Εξώφυλλο" class="image-modal-img" />
+    </div>
+  </div>
+}
+
+@if (selectedBookDetails) {
+  <div class="details-modal-backdrop" (click)="closeDetails()">
+    <div class="details-modal-content" (click)="$event.stopPropagation()">
+      <button class="details-modal-close" (click)="closeDetails()">✕</button>
+      <h3>{{ selectedBookDetails.title }}</h3>
+      <span class="badge" [ngClass]="'status-' + selectedBookDetails.status">{{ selectedBookDetails.status | splitCamelCase }}</span>
+      <p class="details-genre">{{ selectedBookDetails.genre | splitCamelCase }}</p>
+      <p class="details-description">{{ selectedBookDetails.description || 'Δεν υπάρχει περιγραφή.' }}</p>
+      @if (selectedBookDetails.dueDate) {
+        <p class="details-duedate">Ημ/νία Επιστροφής: {{ selectedBookDetails.dueDate | date:'dd/MM/yyyy' }}</p>
+      }
+    </div>
+  </div>
+}
