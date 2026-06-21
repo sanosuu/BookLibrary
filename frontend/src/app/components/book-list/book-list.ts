@@ -1,6 +1,9 @@
 import { Component, OnInit, ChangeDetectorRef, EventEmitter, Output } from '@angular/core';
 import { BookService } from '../../services/BookService';
+import { ToastService } from '../../services/ToastService';
+import { ConfirmService } from '../../services/ConfirmService';
 import { Book, BookGenre, BookStatus } from '../../models/book.model';
+import { AuthService } from '../../services/AuthService';
 
 type SortOption = 'status' | 'title' | 'genre' | 'dueDate';
 
@@ -28,8 +31,15 @@ export class BookList implements OnInit {
   searchTerm = '';
   selectedBookIds = new Set<number>();
   bulkDueDate = '';
+  multiSelectMode = false;
 
-  constructor(private bookService: BookService, private cdr: ChangeDetectorRef) { }
+constructor(
+    private bookService: BookService,
+    private toastService: ToastService,
+    private confirmService: ConfirmService,
+    public authService: AuthService,
+    private cdr: ChangeDetectorRef
+  ) { }
 
   ngOnInit(): void {
     this.loadBooks();
@@ -52,35 +62,27 @@ export class BookList implements OnInit {
     return result;
   }
 
-  get totalCount(): number {
-    return this.books.length;
-  }
-
-  get availableCount(): number {
-    return this.books.filter(b => b.status === 'Available').length;
-  }
-
-  get checkedOutCount(): number {
-    return this.books.filter(b => b.status === 'CheckedOut').length;
-  }
-
-  get reservedCount(): number {
-    return this.books.filter(b => b.status === 'Reserved').length;
-  }
+  get totalCount(): number { return this.books.length; }
+  get availableCount(): number { return this.books.filter(b => b.status === 'Available').length; }
+  get checkedOutCount(): number { return this.books.filter(b => b.status === 'CheckedOut').length; }
+  get reservedCount(): number { return this.books.filter(b => b.status === 'Reserved').length; }
 
   get showBulkSelection(): boolean {
     return this.statusFilter === 'CheckedOut' || this.statusFilter === 'Available' || this.statusFilter === 'Reserved';
   }
 
-  onSearchChange(event: Event): void {
-    this.searchTerm = (event.target as HTMLInputElement).value;
+  get showDueDateColumn(): boolean {
+    return this.statusFilter !== 'Available' && this.statusFilter !== 'Reserved';
   }
 
-  onFilterChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.statusFilter = value as BookStatus | '';
+  onStatCardClick(status: BookStatus | ''): void {
+    this.statusFilter = status;
     this.selectedBookIds.clear();
     this.bulkDueDate = '';
+  }
+
+  onSearchChange(event: Event): void {
+    this.searchTerm = (event.target as HTMLInputElement).value;
   }
 
   onGenreFilterChange(event: Event): void {
@@ -127,20 +129,15 @@ export class BookList implements OnInit {
     this.books.sort((a, b) => {
       let result = 0;
       switch (this.sortBy) {
-        case 'status':
-          result = a.status.localeCompare(b.status);
-          break;
-        case 'genre':
-          result = a.genre.localeCompare(b.genre);
-          break;
+        case 'status': result = a.status.localeCompare(b.status); break;
+        case 'genre': result = a.genre.localeCompare(b.genre); break;
         case 'dueDate':
           if (!a.dueDate && !b.dueDate) result = 0;
           else if (!a.dueDate) result = 1;
           else if (!b.dueDate) result = -1;
           else result = new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
           break;
-        default:
-          result = a.title.localeCompare(b.title);
+        default: result = a.title.localeCompare(b.title);
       }
       return result * direction;
     });
@@ -151,20 +148,39 @@ export class BookList implements OnInit {
   }
 
   onDelete(id: number): void {
-    const confirmed = confirm('Είσαι σίγουρος ότι θέλεις να διαγράψεις αυτό το βιβλίο;');
-    if (!confirmed) {
+    const book = this.books.find(b => b.id === id);
+    if (!book) {
       return;
     }
-    this.bookService.deleteBook(id).subscribe({
-      next: () => {
-        this.loadBooks();
-      },
-      error: (err: any) => {
-        this.errorMessage = 'Αποτυχία διαγραφής βιβλίου.';
+
+    this.books = this.books.filter(b => b.id !== id);
+    this.cdr.detectChanges();
+
+    let undone = false;
+
+    this.toastService.show(
+      `Το βιβλίο "${book.title}" διαγράφηκε.`,
+      'info',
+      'Αναίρεση',
+      () => {
+        undone = true;
+        this.books.push(book);
+        this.sortBooks();
         this.cdr.detectChanges();
-        console.error(err);
+      },
+      5000
+    );
+
+    setTimeout(() => {
+      if (!undone) {
+        this.bookService.deleteBook(id).subscribe({
+          error: (err: any) => {
+            console.error(err);
+            this.toastService.show('Σφάλμα κατά τη διαγραφή.', 'error');
+          }
+        });
       }
-    });
+    }, 5000);
   }
 
   onImageError(event: Event): void {
@@ -208,8 +224,6 @@ export class BookList implements OnInit {
     }
   }
 
-multiSelectMode = false;
-
   toggleMultiSelectMode(): void {
     this.multiSelectMode = !this.multiSelectMode;
     if (!this.multiSelectMode) {
@@ -225,47 +239,53 @@ multiSelectMode = false;
     }
   }
 
-  bulkReturn(): void {
+  async bulkReturn(): Promise<void> {
     const count = this.selectedBookIds.size;
     if (count === 0) return;
     const message = count === 1 ? 'Να επιστραφεί 1 βιβλίο;' : `Να επιστραφούν ${count} βιβλία;`;
-    if (!confirm(message)) return;
-    this.bulkUpdateStatus('Available', undefined);
+    const confirmed = await this.confirmService.ask(message);
+    if (!confirmed) return;
+    this.bulkUpdateStatus('Available', undefined, 'επιστράφηκαν');
   }
 
-  bulkCheckOut(): void {
+  async bulkCheckOut(): Promise<void> {
     const count = this.selectedBookIds.size;
     if (count === 0) return;
     if (!this.bulkDueDate) {
-      alert('Επιλέξτε ημερομηνία επιστροφής πριν συνεχίσετε.');
+      this.toastService.show('Επιλέξτε ημερομηνία επιστροφής πριν συνεχίσετε.', 'error');
+      return;
+    }
+    if (this.bulkDueDate < this.todayString) {
+      this.toastService.show('Η ημερομηνία δεν μπορεί να είναι στο παρελθόν.', 'error');
       return;
     }
     const message = count === 1 ? 'Να δανειστεί 1 βιβλίο;' : `Να δανειστούν ${count} βιβλία;`;
-    if (!confirm(message)) return;
-    this.bulkUpdateStatus('CheckedOut', this.bulkDueDate);
+    const confirmed = await this.confirmService.ask(message);
+    if (!confirmed) return;
+    this.bulkUpdateStatus('CheckedOut', this.bulkDueDate, 'δανείστηκαν');
   }
 
-  bulkReserve(): void {
+  async bulkReserve(): Promise<void> {
     const count = this.selectedBookIds.size;
     if (count === 0) return;
     const message = count === 1 ? 'Να γίνει κράτηση για 1 βιβλίο;' : `Να γίνει κράτηση για ${count} βιβλία;`;
-    if (!confirm(message)) return;
-    this.bulkUpdateStatus('Reserved', undefined);
+    const confirmed = await this.confirmService.ask(message);
+    if (!confirmed) return;
+    this.bulkUpdateStatus('Reserved', undefined, 'κρατήθηκαν');
   }
 
-  onStatCardClick(status: BookStatus | ''): void {
-    this.statusFilter = status;
-    this.selectedBookIds.clear();
-    this.bulkDueDate = '';
+  get todayString(): string {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
-get showDueDateColumn(): boolean {
-    return this.statusFilter !== 'Available' && this.statusFilter !== 'Reserved';
-  }
-
-  private bulkUpdateStatus(newStatus: BookStatus, dueDate: string | undefined): void {
+  private bulkUpdateStatus(newStatus: BookStatus, dueDate: string | undefined, verb: string): void {
     const idsToUpdate = Array.from(this.selectedBookIds);
     let completed = 0;
+    let failed = 0;
 
     idsToUpdate.forEach(id => {
       const book = this.books.find(b => b.id === id);
@@ -282,21 +302,24 @@ get showDueDateColumn(): boolean {
         dueDate: dueDate,
         coverImageUrl: book.coverImageUrl
       };
+      
 
       this.bookService.updateBook(id, payload).subscribe({
         next: () => {
           completed++;
-          if (completed === idsToUpdate.length) {
+          if (completed + failed === idsToUpdate.length) {
             this.selectedBookIds.clear();
             this.bulkDueDate = '';
             this.loadBooks();
+            this.toastService.show(`${completed} βιβλία ${verb} επιτυχώς.`, 'success');
           }
         },
         error: (err: any) => {
-          completed++;
+          failed++;
           console.error(err);
-          if (completed === idsToUpdate.length) {
+          if (completed + failed === idsToUpdate.length) {
             this.selectedBookIds.clear();
+            this.bulkDueDate = '';
             this.loadBooks();
           }
         }

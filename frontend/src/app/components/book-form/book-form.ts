@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { BookService } from '../../services/BookService';
+import { ToastService } from '../../services/ToastService';
 import { Book, BookGenre, BookStatus, CreateBookPayload } from '../../models/book.model';
 
 function futureDateValidator(control: AbstractControl): ValidationErrors | null {
@@ -20,11 +21,9 @@ function statusDueDateValidator(group: AbstractControl): ValidationErrors | null
   if (status === 'Available' && dueDate) {
     return { dueDateNotAllowed: true };
   }
-
   if (status === 'CheckedOut' && !dueDate) {
     return { dueDateRequired: true };
   }
-
   return null;
 }
 
@@ -46,7 +45,11 @@ export class BookForm implements OnChanges {
   saving = false;
   form: FormGroup;
 
-  constructor(private fb: FormBuilder, private bookService: BookService) {
+  constructor(
+    private fb: FormBuilder,
+    private bookService: BookService,
+    private toastService: ToastService
+  ) {
     this.form = this.fb.group({
       title: ['', [Validators.required, Validators.maxLength(100)]],
       description: [''],
@@ -90,7 +93,7 @@ export class BookForm implements OnChanges {
     }
   }
 
- onSubmit(): void {
+  onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -100,7 +103,8 @@ export class BookForm implements OnChanges {
     const raw = this.form.getRawValue();
     const payload: CreateBookPayload = {
       ...raw,
-      dueDate: raw.dueDate ? raw.dueDate : undefined
+      dueDate: raw.dueDate ? raw.dueDate : undefined,
+      coverImageUrl: raw.coverImageUrl ? raw.coverImageUrl : undefined
     };
 
     if (this.bookToEdit) {
@@ -108,11 +112,13 @@ export class BookForm implements OnChanges {
         next: () => {
           this.saving = false;
           this.errorMessage = '';
+          this.toastService.show(`Το βιβλίο "${payload.title}" ενημερώθηκε.`, 'success');
           this.bookSaved.emit();
         },
         error: (err: any) => {
           this.saving = false;
           this.errorMessage = 'Αποτυχία ενημέρωσης βιβλίου.';
+          this.toastService.show('Αποτυχία ενημέρωσης βιβλίου.', 'error');
           console.error(err);
         }
       });
@@ -122,11 +128,13 @@ export class BookForm implements OnChanges {
           this.saving = false;
           this.form.reset({ status: 'Available', genre: 'Other' });
           this.errorMessage = '';
+          this.toastService.show(`Το βιβλίο "${payload.title}" δημιουργήθηκε.`, 'success');
           this.bookSaved.emit();
         },
         error: (err: any) => {
           this.saving = false;
           this.errorMessage = 'Αποτυχία δημιουργίας βιβλίου.';
+          this.toastService.show('Αποτυχία δημιουργίας βιβλίου.', 'error');
           console.error(err);
         }
       });

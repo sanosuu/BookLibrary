@@ -189,7 +189,7 @@ tbody tr:hover {
 .genre-Fiction { background-color: #fee2e2; color: #b91c1c; }
 .genre-NonFiction { background-color: #e0e7ff; color: #3730a3; }
 .genre-Science { background-color: #cffafe; color: #0e7490; }
-.genre-History { background-color: #fef3c7; color: #92400e; }
+.genre-History { background-color: #92400e; color: #fef3c7; }
 .genre-Biography { background-color: #f3e8ff; color: #6b21a8; }
 .genre-Other { background-color: #e5e7eb; color: #374151; }
 
@@ -574,6 +574,6 @@ tbody tr:hover {
 }
 
 .stat-card.active {
-  background-color: #dfe7ff;
+  background-color: #d8e1ff;
   border-left-width: 6px;
 }

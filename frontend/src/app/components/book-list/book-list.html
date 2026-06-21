@@ -35,22 +35,22 @@
     </div>
   </div>
   <div class="toolbar-right">
-    @if (selectedBookIds.size > 0) {
+    @if (authService.isLoggedIn() && selectedBookIds.size > 0) {
       @if (statusFilter === 'CheckedOut') {
         <button class="btn-return" (click)="bulkReturn()">Επιστροφή ({{ selectedBookIds.size }})</button>
       }
       @if (statusFilter === 'Available') {
-        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" />
+        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" [min]="todayString" />
         <button class="btn-checkout" (click)="bulkCheckOut()">Δανεισμός ({{ selectedBookIds.size }})</button>
         <button class="btn-reserve" (click)="bulkReserve()">Κράτηση ({{ selectedBookIds.size }})</button>
       }
       @if (statusFilter === 'Reserved') {
-        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" />
+        <input type="date" (change)="onBulkDueDateChange($event)" class="bulk-date-input" max="9999-12-31" [min]="todayString" />
         <button class="btn-checkout" (click)="bulkCheckOut()">Παραλαβή ({{ selectedBookIds.size }})</button>
         <button class="btn-return" (click)="bulkReturn()">Ακύρωση Κράτησης ({{ selectedBookIds.size }})</button>
       }
     }
-    @if (showBulkSelection && viewMode === 'grid') {
+    @if (showBulkSelection && authService.isLoggedIn() && viewMode === 'grid') {
       <button class="icon-btn-toggle" [class.active]="multiSelectMode" (click)="toggleMultiSelectMode()" title="Πολλαπλή επιλογή">
         <span class="material-symbols-outlined">checklist</span>
       </button>
@@ -83,7 +83,7 @@
   <table>
     <thead>
       <tr>
-        @if (showBulkSelection) {
+        @if (showBulkSelection && authService.isLoggedIn()) {
           <th><input type="checkbox" (change)="toggleSelectAll($event)" /></th>
         }
         <th></th>
@@ -113,13 +113,15 @@
             }
           </th>
         }
-        <th>ΕΝΕΡΓΕΙΕΣ</th>
+        @if (authService.isLoggedIn()) {
+          <th>ΕΝΕΡΓΕΙΕΣ</th>
+        }
       </tr>
     </thead>
     <tbody>
       @for (book of filteredBooks; track book.id) {
         <tr>
-          @if (showBulkSelection) {
+          @if (showBulkSelection && authService.isLoggedIn()) {
             <td><input type="checkbox" [checked]="isSelected(book.id)" (change)="toggleSelection(book.id)" /></td>
           }
           <td>
@@ -135,14 +137,16 @@
           @if (showDueDateColumn) {
             <td>{{ book.dueDate ? (book.dueDate | date:'dd/MM/yyyy') : '-' }}</td>
           }
-          <td>
-            <button class="icon-btn edit" (click)="onEdit(book)" title="Επεξεργασία">
-              <span class="material-symbols-outlined">edit</span>
-            </button>
-            <button class="icon-btn delete" (click)="onDelete(book.id)" title="Διαγραφή">
-              <span class="material-symbols-outlined">delete</span>
-            </button>
-          </td>
+          @if (authService.isLoggedIn()) {
+            <td>
+              <button class="icon-btn edit" (click)="onEdit(book)" title="Επεξεργασία">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+              <button class="icon-btn delete" (click)="onDelete(book.id)" title="Διαγραφή">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </td>
+          }
         </tr>
       }
     </tbody>
@@ -163,14 +167,16 @@
           @if (book.dueDate) {
             <p class="book-card-duedate">{{ book.dueDate | date:'dd/MM/yyyy' }}</p>
           }
-          <div class="book-card-actions">
-            <button class="icon-btn edit" (click)="$event.stopPropagation(); onEdit(book)" title="Επεξεργασία">
-              <span class="material-symbols-outlined">edit</span>
-            </button>
-            <button class="icon-btn delete" (click)="$event.stopPropagation(); onDelete(book.id)" title="Διαγραφή">
-              <span class="material-symbols-outlined">delete</span>
-            </button>
-          </div>
+          @if (authService.isLoggedIn()) {
+            <div class="book-card-actions">
+              <button class="icon-btn edit" (click)="$event.stopPropagation(); onEdit(book)" title="Επεξεργασία">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+              <button class="icon-btn delete" (click)="$event.stopPropagation(); onDelete(book.id)" title="Διαγραφή">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </div>
+          }
         </div>
       </div>
     }
