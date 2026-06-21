@@ -1,0 +1,11 @@
+﻿@if (confirmService.visible) {
+  <div class="confirm-backdrop" (click)="confirmService.cancel()">
+    <div class="confirm-content" (click)="$event.stopPropagation()">
+      <p class="confirm-message">{{ confirmService.message }}</p>
+      <div class="confirm-actions">
+        <button class="confirm-btn-cancel" (click)="confirmService.cancel()">Άκυρο</button>
+        <button class="confirm-btn-ok" (click)="confirmService.confirm()">Ναι</button>
+      </div>
+    </div>
+  </div>
+}
