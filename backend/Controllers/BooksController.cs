@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using BookLibrary.Api.Data;
 using BookLibrary.Api.DTOs;
 using BookLibrary.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace BookLibrary.Api.Controllers;
 
@@ -67,6 +68,7 @@ public class BooksController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<BookDto>> CreateBook(CreateBookDto dto)
     {
         if (!Enum.TryParse<BookStatus>(dto.Status, true, out var status))
@@ -105,6 +107,7 @@ public class BooksController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize]
     public async Task<IActionResult> UpdateBook(int id, UpdateBookDto dto)
     {
         var book = await _context.Books.FindAsync(id);
@@ -131,6 +134,7 @@ public class BooksController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize]
     public async Task<IActionResult> DeleteBook(int id)
     {
         var book = await _context.Books.FindAsync(id);
