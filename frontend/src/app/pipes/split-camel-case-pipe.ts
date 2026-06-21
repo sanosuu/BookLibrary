@@ -1,0 +1,14 @@
+import { Pipe, PipeTransform } from '@angular/core';
+
+@Pipe({
+  name: 'splitCamelCase',
+  standalone: false,
+})
+export class SplitCamelCasePipe implements PipeTransform {
+  transform(value: string | null | undefined): string {
+    if (!value) {
+      return '';
+    }
+    return value.replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
+}
