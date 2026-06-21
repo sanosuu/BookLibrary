@@ -1,0 +1,24 @@
+<div class="container">
+  <div class="page-header">
+    <h1>📚 Book Library</h1>
+    <button class="btn-primary" (click)="openCreateModal()">+ Νέο Βιβλίο</button>
+  </div>
+
+  <app-book-list
+    #bookList
+    (editRequested)="openEditModal($event)">
+  </app-book-list>
+</div>
+
+@if (showModal) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="closeModal()">✕</button>
+      <app-book-form
+        [bookToEdit]="selectedBook"
+        (bookSaved)="closeModal(); bookList.loadBooks()"
+        (cancelled)="closeModal()">
+      </app-book-form>
+    </div>
+  </div>
+}
