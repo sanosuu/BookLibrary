@@ -1,0 +1,16 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "5246:8080"
+    volumes:
+      - ./backend/data:/app/data
+    environment:
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/booklibrary.db
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
