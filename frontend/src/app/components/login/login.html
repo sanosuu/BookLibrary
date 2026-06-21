@@ -1,0 +1,22 @@
+﻿<h2>Σύνδεση</h2>
+
+<form [formGroup]="form" (ngSubmit)="onSubmit()">
+  <div>
+    <label for="username">Όνομα Χρήστη</label>
+    <input id="username" type="text" formControlName="username" />
+  </div>
+
+  <div>
+    <label for="password">Κωδικός</label>
+    <input id="password" type="password" formControlName="password" />
+  </div>
+
+  @if (errorMessage) {
+    <p class="error">{{ errorMessage }}</p>
+  }
+
+  <button type="submit" [disabled]="saving">
+    {{ saving ? "Σύνδεση..." : "Σύνδεση" }}
+  </button>
+  <button type="button" (click)="onCancel()">Άκυρο</button>
+</form>

@@ -1,7 +1,14 @@
-<div class="container">
+﻿<div class="container">
   <div class="page-header">
-    <h1>📚 Book Library</h1>
-    <button class="btn-primary" (click)="openCreateModal()">+ Νέο Βιβλίο</button>
+    <h1>📚 BookLibrary</h1>
+    <div class="header-actions">
+      @if (authService.isLoggedIn()) {
+        <button class="btn-primary" (click)="openCreateModal()">+ Νέο Βιβλίο</button>
+        <button class="btn-logout" (click)="logout()">Αποσύνδεση ({{ authService.getUsername() }})</button>
+      } @else {
+        <button class="btn-primary" (click)="openLoginModal()">Σύνδεση</button>
+      }
+    </div>
   </div>
 
   <app-book-list
@@ -22,3 +29,18 @@
     </div>
   </div>
 }
+
+@if (showLoginModal) {
+  <div class="modal-backdrop" (click)="closeLoginModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="closeLoginModal()">✕</button>
+      <app-login
+        (loginSuccess)="onLoginSuccess()"
+        (cancelled)="closeLoginModal()">
+      </app-login>
+    </div>
+  </div>
+}
+
+<app-toast></app-toast>
+<app-confirm-dialog></app-confirm-dialog>
