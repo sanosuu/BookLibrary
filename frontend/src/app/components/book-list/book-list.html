@@ -168,7 +168,7 @@
             <p class="book-card-duedate">{{ book.dueDate | date:'dd/MM/yyyy' }}</p>
           }
           @if (authService.isLoggedIn() && !multiSelectMode) {
-  <div class="book-card-actions">
+            <div class="book-card-actions">
               <button class="icon-btn edit" (click)="$event.stopPropagation(); onEdit(book)" title="Επεξεργασία">
                 <span class="material-symbols-outlined">edit</span>
               </button>
