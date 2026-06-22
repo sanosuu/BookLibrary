@@ -12,14 +12,22 @@ export class AuthService {
   private apiUrl = 'http://localhost:5246/api/auth';
   private tokenKey = 'booklibrary_token';
   private usernameKey = 'booklibrary_username';
-  onChange: (() => void) | null = null;
+  private listeners: Array<() => void> = [];
+
+  onChange(callback: () => void): void {
+    this.listeners.push(callback);
+  }
+
+  private notify(): void {
+    this.listeners.forEach(cb => cb());
+  }
 
   login(username: string, password: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.apiUrl}/login`, { username, password }).pipe(
       tap(res => {
         localStorage.setItem(this.tokenKey, res.token);
         localStorage.setItem(this.usernameKey, username);
-        this.onChange?.();
+        this.notify();
       })
     );
   }
@@ -27,7 +35,7 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.usernameKey);
-    this.onChange?.();
+    this.notify();
   }
 
   getToken(): string | null {

@@ -16,7 +16,7 @@ export class App implements OnInit {
   constructor(public authService: AuthService, private cdr: ChangeDetectorRef) { }
 
   ngOnInit(): void {
-    this.authService.onChange = () => this.cdr.detectChanges();
+    this.authService.onChange(() => this.cdr.detectChanges());
   }
 
   openCreateModal(): void {

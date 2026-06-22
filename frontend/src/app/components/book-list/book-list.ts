@@ -41,8 +41,9 @@ constructor(
     private cdr: ChangeDetectorRef
   ) { }
 
-  ngOnInit(): void {
+ngOnInit(): void {
     this.loadBooks();
+    this.authService.onChange(() => this.cdr.detectChanges());
   }
 
   get filteredBooks(): Book[] {
@@ -79,6 +80,9 @@ constructor(
     this.statusFilter = status;
     this.selectedBookIds.clear();
     this.bulkDueDate = '';
+    if (!this.showBulkSelection) {
+      this.multiSelectMode = false;
+    }
   }
 
   onSearchChange(event: Event): void {
